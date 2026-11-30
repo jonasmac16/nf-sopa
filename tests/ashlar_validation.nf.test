@@ -1,0 +1,28 @@
+nextflow_pipeline {
+
+    name "Test Ashlar pipeline validation"
+    script "../main.nf"
+    profile "test"
+    tag "parameter_validation"
+
+    test("Ashlar rejects Docker before task execution") {
+
+        setup {
+            def rawDir = new File("$outputDir/raw")
+            rawDir.mkdirs()
+            new File("$outputDir/samplesheet.csv").text = "sample,data_path\nsynthetic,${rawDir.absolutePath}\n"
+        }
+
+        when {
+            params {
+                outdir = "$outputDir"
+                input = "$outputDir/samplesheet.csv"
+                use_ashlar = true
+            }
+        }
+
+        then {
+            assert workflow.failed
+        }
+    }
+}

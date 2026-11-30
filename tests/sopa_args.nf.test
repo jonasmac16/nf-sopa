@@ -337,4 +337,63 @@ nextflow_function {
             assert !result.contains('infer-presets')
         }
     }
+
+    test("ashlar emits SpatialHub option names") {
+
+        function "argsCLI"
+
+        when {
+            params {
+                ashlar_pixel_size = 0.120280945
+                ashlar_overlap = 0.01
+                ashlar_max_shift = 15
+                ashlar_align_channel = 0
+                ashlar_output_channels = '1,3'
+            }
+            function {
+                """
+                input[0] = 'ashlar'
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            def result = function.result.toString()
+            assert result.contains('--px-size 0.120280945')
+            assert result.contains('--overlap 0.01')
+            assert result.contains('--max-shift 15')
+            assert result.contains('--ch-align 0')
+            assert result.contains("--ch-out '1,3'")
+            assert !result.contains('--ashlar-pixel-size')
+        }
+    }
+
+    test("explorer uses Ashlar pixel size in CosMx Ashlar mode") {
+
+        function "argsCLI"
+
+        when {
+            params {
+                technology = 'cosmx'
+                use_ashlar = true
+                ashlar_pixel_size = 0.120280945
+                pixel_size = 0.2125
+                ram_threshold_gb = 4
+                lazy = true
+            }
+            function {
+                """
+                input[0] = 'explorer'
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            def result = function.result.toString()
+            assert result.contains('--pixel-size 0.120280945')
+            assert !result.contains('--pixel-size 0.2125')
+        }
+    }
 }

@@ -2,6 +2,20 @@
 
 Checked: 2026-11-26.
 
+## SpatialHub Ashlar environment
+
+Checked: 2026-11-30.
+
+The optional CosMx Ashlar branch invokes SpatialHub's `cosmx_runAshlar` and `cosmx_makeZarr` modules from:
+
+- SpatialHub source: https://github.com/sansomlab/spatialhub
+- Alignment script: https://github.com/sansomlab/spatialhub/blob/main/src/spatialhub/scripts/cosmx_runAshlar.py
+- Conversion script: https://github.com/sansomlab/spatialhub/blob/main/src/spatialhub/scripts/cosmx_makeZarr.py
+- Container (Apptainer/Singularity ORAS): `oras://ghcr.io/jonasmac16/spatialhub-0.1.1-ashlar-1.20.0-sopa-2.2.12:latest`
+- Manifest digest observed on 2026-11-30: `sha256:957477d5cde25b4159e854a15728abad60c6456f8bfae821d33f15030689fff9`
+
+The image was executed during integration testing and contained SpatialHub 0.1.1, Ashlar 1.20.0, Sopa 2.2.12, and SpatialData 0.8.0. It is a SIF artifact and is not Docker-compatible. The requested `latest` tag is mutable; the digest above records the tested artifact but is not enforced by the process definition. Use a digest-addressed container override when immutable image identity is required.
+
 ## Cellpose version environments
 
 The pinned nf-core/sopa 1.0.2 interface provides distinct Cellpose 3 and Cellpose 4 Conda environments and container images. The local configuration mirrors these pins:

@@ -286,6 +286,10 @@ def validateParams(params) {
     def errors = []
 
 
+    if (params.use_ashlar && !(workflow.containerEngine in ['singularity', 'apptainer'])) {
+        errors << "Ashlar requires the Apptainer or Singularity runtime with the supplied ORAS/SIF container; Docker and Conda are not supported."
+    }
+
     if (enabled.isEmpty()) {
         errors << "At least one segmentation method must be enabled (one of ${ALL_METHODS.join(', ')})."
     }

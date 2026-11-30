@@ -115,6 +115,14 @@ def extractSubArgs(Map args, String group) {
             ],
             min_area: args.min_area_microns2,
         ]
+    } else if (group == "ashlar") {
+        return [
+            px_size: args.ashlar_pixel_size,
+            overlap: args.ashlar_overlap,
+            max_shift: args.ashlar_max_shift,
+            ch_align: args.ashlar_align_channel,
+            ch_out: args.ashlar_output_channels,
+        ]
     } else if (group == "aggregate") {
         return [
             aggregate_genes: args.aggregate_genes,
@@ -161,7 +169,7 @@ def extractSubArgs(Map args, String group) {
         ]
     } else if (group == "explorer") {
         return [
-            pixel_size: args.pixel_size,
+            pixel_size: args.technology == 'cosmx' && args.use_ashlar ? args.ashlar_pixel_size : args.pixel_size,
             ram_threshold_gb: args.ram_threshold_gb,
             lazy: args.lazy,
         ]

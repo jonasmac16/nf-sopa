@@ -1,0 +1,66 @@
+nextflow_pipeline {
+
+    name "Test CosMx SpatialHub Ashlar alignment"
+    script "../tests/ashlar_workflow.nf"
+    tag "ashlar"
+
+    test("aligns all FOVs and produces Sopa-compatible SpatialData") {
+
+        when {
+            params {
+                outdir = "$outputDir"
+            }
+        }
+
+        then {
+            assert workflow.success
+            def report = new groovy.json.JsonSlurper().parse(file("$outputDir/validation.json"))
+            if (report.skipped) {
+                assert !report.validated
+                assert report.reason == "Apptainer or Singularity is required"
+            }
+            else {
+                assert report.validated
+                assert report.fovs == [1, 2]
+                assert report.channels == ["PanCK", "DNA"]
+                assert report.n_transcripts == 10
+                assert report.removed_transcripts == 1
+                assert report.transcript_patches == 1
+                assert path("$outputDir/synthetic_ashlar/image.ome.tiff").exists()
+                assert path("$outputDir/synthetic_ashlar/FOV.positions.csv").exists()
+                assert path("$outputDir/synthetic_ashlar/FOV.size.px.txt").exists()
+                assert path("$outputDir/synthetic_ashlar/cosmx_runAshlar.log").exists()
+                assert path("$outputDir/synthetic_ashlar/cosmx_makeZarr.log").exists()
+            }
+        }
+    }
+
+    test("preserves a single selected output channel") {
+
+        when {
+            params {
+                outdir = "$outputDir"
+                single_channel = true
+            }
+        }
+
+        then {
+            assert workflow.success
+            def report = new groovy.json.JsonSlurper().parse(file("$outputDir/validation.json"))
+            if (report.skipped) {
+                assert !report.validated
+                assert report.reason == "Apptainer or Singularity is required"
+            }
+            else {
+                assert report.validated
+                assert report.fovs == [1, 2]
+                assert report.channels == ["DNA"]
+                assert report.n_transcripts == 10
+                assert report.removed_transcripts == 1
+                assert report.transcript_patches == 1
+                assert path("$outputDir/synthetic_ashlar/image.ome.tiff").exists()
+                assert path("$outputDir/synthetic_ashlar/channel_names.txt").text.trim() == "DNA"
+            }
+        }
+    }
+}

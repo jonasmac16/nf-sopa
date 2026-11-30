@@ -12,6 +12,7 @@ The pipeline is built using [Nextflow](https://www.nextflow.io/) and outputs the
 
 - [SpatialData directory](#spatialdata-directory) - Full [SpatialData](https://spatialdata.scverse.org/en/stable/) object with the segmented and aggregated data.
 - [Explorer directory](#explorer-directory) - Visualization and quick analysis directory
+- [CosMx Ashlar outputs](#cosmx-ashlar-outputs) - Optional stitched image and FOV alignment provenance
 - [VisiumHD-specific outputs](#visiumhd-specific-outputs) - Outputs of Space Ranger
 - [Pipeline information](#pipeline-information) - Report metrics generated during the workflow execution
 
@@ -43,6 +44,19 @@ Refer to the [SpatialData docs](https://spatialdata.scverse.org/en/stable/) for 
 </details>
 
 The `{sample}.explorer` directory can be used for visualization and quick analysis.
+
+### CosMx Ashlar outputs
+
+When `--use_ashlar` is enabled, `{sample}_ashlar/` contains:
+
+- `image.ome.tiff`: the stitched, pyramidal OME-TIFF image.
+- `FOV.positions.csv`: original and aligned FOV positions together with Ashlar's corrective shifts.
+- `FOV.size.px.txt`: source FOV width and height in pixels.
+- `channel_names.txt`: channel names passed to SpatialData conversion, after any output-channel selection.
+- `cosmx_runAshlar.log`: alignment log.
+- `cosmx_makeZarr.log`: SpatialHub conversion log, including transcript overlap-filtering summaries.
+
+SpatialHub applies the aligned positions to the transcripts and filters duplicate transcripts in overlapping FOV regions by FOV pseudo-SNR. The final `{sample}.zarr` preserves CosMx channel names and global cell identifiers, stores transcript coordinates in microns, and includes the corresponding transformation to stitched image pixels for downstream Sopa processing.
 
 ### VisiumHD-specific outputs
 

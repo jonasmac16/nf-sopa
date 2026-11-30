@@ -14,6 +14,14 @@
 
 ## Pipeline tools
 
+- [ASHLAR](https://github.com/labsyspharm/ashlar)
+
+  > Muhlich JL, Chen YA, Yapp C, Russell D, Santagata S, Sorger PK. Stitching and registering highly multiplexed whole-slide images of tissues and tumors using ASHLAR. Bioinformatics 38(19), 4613–4621 (2022). doi: https://doi.org/10.1093/bioinformatics/btac544
+
+- [SpatialHub](https://github.com/sansomlab/spatialhub)
+
+  > Sansom Lab. SpatialHub: pipelines for spatial transcriptomics analysis. The CosMx Ashlar branch uses SpatialHub's `cosmx_runAshlar` and `cosmx_makeZarr` implementations.
+
 - [AnnData](https://github.com/scverse/anndata)
 
   > Virshup I, Rybakov S, Theis FJ, Angerer P, Wolf FA. bioRxiv 2021.12.16.473007; doi: https://doi.org/10.1101/2021.12.16.473007

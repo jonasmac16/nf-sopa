@@ -127,6 +127,35 @@ You'll also need to choose some Sopa parameters to decide which reader/segmentat
 
 These profiles contain the backbone of the pipeline, i.e. which technology to use and how to process the segmentation. For more customization, you can provide [other Sopa parameters](https://nf-co.re/sopa/dev/parameters/) via the command line, for instance `--use_scanpy_preprocessing true` if you want to have a UMAP and a Leiden clustering on your output AnnData object.
 
+## CosMx Ashlar FOV alignment
+
+Set `--use_ashlar` on any existing CosMx profile to align FOVs with [SpatialHub](https://github.com/sansomlab/spatialhub) and [ASHLAR](https://github.com/labsyspharm/ashlar) before conversion to SpatialData:
+
+```bash
+nextflow run . \
+  -profile apptainer,cosmx_cellpose \
+  --input samplesheet.csv \
+  --outdir results \
+  --use_ashlar
+```
+
+Ashlar aligns **all FOVs** in the sample's unique `*_fov_positions_file.csv` or `*_fov_positions_file.csv.gz`. The raw directory must also contain one `*_tx_file.csv` or `*_tx_file.csv.gz` and a `Morphology2D` directory. SpatialHub expects morphology filenames with a common prefix and uppercase, five-digit FOV names such as `sample_F00001.TIF`.
+
+This step does more than stitch the image: SpatialHub applies the aligned FOV positions to transcript coordinates and removes duplicate transcripts in overlapping FOV regions using its pseudo-SNR rule. Channel names are recovered from the raw morphology metadata. The resulting points are converted to Sopa's micron-based coordinate convention with a matching transformation back to stitched image pixels.
+
+> [!IMPORTANT]
+> The supplied container is a Singularity/Apptainer SIF artifact pulled through ORAS. Ashlar therefore requires the `apptainer` or `singularity` profile; Docker and Conda are not supported for this branch. The pipeline uses `oras://ghcr.io/jonasmac16/spatialhub-0.1.1-ashlar-1.20.0-sopa-2.2.12:latest` automatically. `reader_kwargs` is incompatible with `--use_ashlar` because conversion is performed by SpatialHub rather than Sopa's CosMx reader.
+
+The following parameters control alignment:
+
+| Parameter                 | Default       | Description                                                                                 |
+| ------------------------- | ------------- | ------------------------------------------------------------------------------------------- |
+| `ashlar_pixel_size`       | `0.120280945` | Microns per pixel. Also used for point transformations and explorer exports in Ashlar mode. |
+| `ashlar_overlap`          | `0.01`        | FOV overlap fraction, in `[0, 1)`.                                                          |
+| `ashlar_max_shift`        | `15`          | Maximum corrective FOV shift in microns (non-negative integer).                             |
+| `ashlar_align_channel`    | `0`           | Zero-based channel index used for alignment.                                                |
+| `ashlar_output_channels`  | `null`        | Optional comma-separated, zero-based output channel indices, for example `"0,2,4"`.         |
+
 ## Generic SpatialData transformations
 
 The pipeline supports ordered, declarative modifications to the generated SpatialData object at fixed pipeline boundaries. This is configured via the `spatialdata_steps` parameter, a list of operation entries:

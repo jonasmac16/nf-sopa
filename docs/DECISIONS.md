@@ -14,6 +14,28 @@ Use entries like:
 
 **Evidence/links:** Optional references to issues, papers, dataset revisions, or commands.
 
+## 2026-11-30: CosMx FOV alignment through SpatialHub Ashlar
+
+**Decision:** Add an opt-in CosMx conversion branch that runs SpatialHub's `cosmx_runAshlar` followed by `cosmx_makeZarr` for every FOV in the positions file. Use the supplied Apptainer/Singularity SIF image through ORAS; do not offer an image-only or Docker/Conda fallback.
+
+**Rationale:**
+
+- Aligning only the morphology image would leave transcripts in their original FOV coordinates. SpatialHub's conversion applies the same aligned FOV positions to transcripts and resolves duplicate overlap-region transcripts using its pseudo-SNR priority rule.
+- SpatialHub emits pixel-based points, while Sopa's CosMx reader and transcript-patch parameters use intrinsic microns. The conversion adapter scales point coordinates to microns and attaches the inverse global Scale to stitched image pixels. `ashlar_pixel_size` is also used for explorer exports in this mode to keep visualization coordinates consistent.
+- SpatialHub does not set Sopa's element attributes or CosMx prior-assignment metadata. The adapter sets these explicitly and reconstructs `global_cell_id` using the maximum `cell_ID` from the complete raw transcript table so existing Proseg `prior_shapes_key = 'auto'` behavior remains valid.
+- Channel names are recovered from the raw CosMx TIFF metadata because numeric channel coordinates would fail Sopa validation and break channel-name-based segmentation profiles. A narrow wrapper around the pinned SpatialHub converter restores the singleton channel axis squeezed by `tifffile.imread` when exactly one output channel is selected; all other SpatialHub conversion behavior remains unchanged.
+- The user-selected all-FOV interface needs no samplesheet changes and avoids silent region selection.
+
+**Consequences:**
+
+- `COSMX_ASHLAR` and `COSMX_TO_SPATIALDATA` are used only when `technology == 'cosmx'` and `use_ashlar = true`; all other conversions remain unchanged.
+- Raw input directories are read-only. Stitched images, FOV positions/shifts, channel names, and conversion logs are published under `{sample}_ashlar/` for provenance.
+- Helper scripts are staged as process inputs so Apptainer can access them without mounting the repository and so code changes invalidate cached tasks.
+- `reader_kwargs` is rejected in Ashlar mode rather than ignored. Unsupported runtimes and invalid channel/alignment parameters fail before execution.
+- Unit tests cover input discovery, identifiers, channel metadata, and coordinate transformations. Apptainer/Singularity integration tests execute the real container and validate exact FOV shifts, transcript coordinates, pseudo-SNR overlap removal (including a removed transcript with the raw maximum `cell_ID`), single-channel conversion, Sopa standardization, and auto-prior transcript patching. Unsupported engines run only an explicit skip task.
+
+**Evidence/links:** SpatialHub implementation at https://github.com/sansomlab/spatialhub; ASHLAR publication doi: https://doi.org/10.1093/bioinformatics/btac544; container identity and digest in `docs/UPSTREAM.md`.
+
 ## 2026-11-26: Complete nf-core/sopa argument forwarding
 
 **Decision:** Expose the nine applicable arguments from the pinned nf-core/sopa 1.0.2 interface (`cellpose_version`, `cellpose_kwargs`, `clahe_kernel_size`, `image_scale`, `patch_overlap_microns`, `unassigned_value`, `aggregate_genes`, `expand_radius_ratio`, `infer_presets`) and forward them directly through the existing local adapters.

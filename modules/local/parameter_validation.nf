@@ -21,6 +21,13 @@ def projectParameterNames() {
         'technology',
         'visium_hd_imread_page',
         'reader_kwargs',
+        // CosMx Ashlar alignment
+        'use_ashlar',
+        'ashlar_pixel_size',
+        'ashlar_overlap',
+        'ashlar_max_shift',
+        'ashlar_align_channel',
+        'ashlar_output_channels',
         // Patches
         'patch_width_pixel',
         'patch_overlap_pixel',
@@ -180,6 +187,71 @@ def validateNonBlankString(String name, value) {
 }
 
 /**
+ * Validate that a parameter is a non-negative integer when it is not null.
+ */
+def validateNonNegativeInteger(String name, value) {
+    if (value == null) {
+        return
+    }
+    if (!(value instanceof Number)) {
+        exit 1, "Parameter '${name}' must be a non-negative integer, got ${value}."
+    }
+    def numeric = value.doubleValue()
+    if (!Double.isFinite(numeric) || numeric != Math.floor(numeric) || numeric < 0) {
+        exit 1, "Parameter '${name}' must be a non-negative integer, got ${value}."
+    }
+}
+
+/**
+ * Validate the CosMx Ashlar parameter contract. Runtime selection is checked
+ * with the other cross-parameter constraints during pipeline initialisation.
+ */
+def validateAshlarParameters(params) {
+    validateBoolean('use_ashlar', params.use_ashlar)
+    if (!params.use_ashlar) {
+        return
+    }
+    if (params.technology != 'cosmx') {
+        exit 1, "Ashlar alignment is only supported for CosMx data, but technology is '${params.technology}'."
+    }
+    if (params.reader_kwargs != null) {
+        exit 1, "reader_kwargs is not supported when use_ashlar is enabled because conversion uses SpatialHub."
+    }
+    ['ashlar_pixel_size', 'ashlar_overlap', 'ashlar_max_shift', 'ashlar_align_channel'].each { name ->
+        if (params[name] == null) {
+            exit 1, "Parameter '${name}' cannot be null when use_ashlar is enabled."
+        }
+    }
+
+    validatePositiveNumber('ashlar_pixel_size', params.ashlar_pixel_size)
+    validateNonNegativeNumber('ashlar_overlap', params.ashlar_overlap)
+    validateNonNegativeInteger('ashlar_max_shift', params.ashlar_max_shift)
+    validateNonNegativeInteger('ashlar_align_channel', params.ashlar_align_channel)
+
+    if (!Double.isFinite(params.ashlar_pixel_size.doubleValue())) {
+        exit 1, "Parameter 'ashlar_pixel_size' must be finite."
+    }
+    if (!Double.isFinite(params.ashlar_overlap.doubleValue()) || params.ashlar_overlap >= 1) {
+        exit 1, "Parameter 'ashlar_overlap' must be finite and in [0, 1)."
+    }
+    if (!Double.isFinite(params.ashlar_max_shift.doubleValue())) {
+        exit 1, "Parameter 'ashlar_max_shift' must be finite."
+    }
+
+    validateNonBlankString('ashlar_output_channels', params.ashlar_output_channels)
+    if (params.ashlar_output_channels != null) {
+        def parts = params.ashlar_output_channels.toString().split(',', -1).collect { part -> part.trim() }
+        if (parts.any { part -> !(part ==~ /\d+/) }) {
+            exit 1, "Parameter 'ashlar_output_channels' must contain comma-separated non-negative integer indices."
+        }
+        def indices = parts.collect { part -> part.toInteger() }
+        if (indices.size() != indices.toSet().size()) {
+            exit 1, "Parameter 'ashlar_output_channels' cannot contain duplicate indices."
+        }
+    }
+}
+
+/**
  * Validate that at least one aggregation mode is enabled. Local finalization
  * and downstream reporting require an aggregated table.
  */
@@ -194,6 +266,7 @@ def validateAggregation(Boolean aggregateGenes, Boolean aggregateChannels) {
  */
 def validateParameters() {
     validateCellposeVersion(params.cellpose_version)
+    validateAshlarParameters(params)
 
     validateBoolean('aggregate_genes', params.aggregate_genes)
     validateBoolean('aggregate_channels', params.aggregate_channels)

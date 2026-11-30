@@ -213,6 +213,12 @@ nextflow_function {
                 aggregate_image_key = 'stitched_image'
                 cellpose_kwargs = '{"do_3D": false}'
                 unassigned_value = 'UNASSIGNED'
+                use_ashlar = false
+                ashlar_pixel_size = 0.120280945
+                ashlar_overlap = 0.01
+                ashlar_max_shift = 15
+                ashlar_align_channel = 0
+                ashlar_output_channels = null
             }
             function {
                 """
@@ -222,6 +228,162 @@ nextflow_function {
 
         then {
             assert function.success
+        }
+    }
+
+    test("Ashlar accepts valid CosMx parameters") {
+
+        function "validateAshlarParameters"
+
+        when {
+            function {
+                """
+                input[0] = [
+                    technology: 'cosmx',
+                    use_ashlar: true,
+                    reader_kwargs: null,
+                    ashlar_pixel_size: 0.120280945,
+                    ashlar_overlap: 0.01,
+                    ashlar_max_shift: 15,
+                    ashlar_align_channel: 0,
+                    ashlar_output_channels: '0,2',
+                ]
+                """
+            }
+        }
+
+        then {
+            assert function.success
+        }
+    }
+
+    test("Ashlar rejects non-CosMx technology") {
+
+        function "validateAshlarParameters"
+
+        when {
+            function {
+                """
+                input[0] = [
+                    technology: 'xenium',
+                    use_ashlar: true,
+                    reader_kwargs: null,
+                    ashlar_pixel_size: 0.120280945,
+                    ashlar_overlap: 0.01,
+                    ashlar_max_shift: 15,
+                    ashlar_align_channel: 0,
+                    ashlar_output_channels: null,
+                ]
+                """
+            }
+        }
+
+        then {
+            assert function.failed
+        }
+    }
+
+    test("Ashlar rejects reader kwargs") {
+
+        function "validateAshlarParameters"
+
+        when {
+            function {
+                """
+                input[0] = [
+                    technology: 'cosmx',
+                    use_ashlar: true,
+                    reader_kwargs: '{"fov": 1}',
+                    ashlar_pixel_size: 0.120280945,
+                    ashlar_overlap: 0.01,
+                    ashlar_max_shift: 15,
+                    ashlar_align_channel: 0,
+                    ashlar_output_channels: null,
+                ]
+                """
+            }
+        }
+
+        then {
+            assert function.failed
+        }
+    }
+
+    test("Ashlar rejects duplicate output channels") {
+
+        function "validateAshlarParameters"
+
+        when {
+            function {
+                """
+                input[0] = [
+                    technology: 'cosmx',
+                    use_ashlar: true,
+                    reader_kwargs: null,
+                    ashlar_pixel_size: 0.120280945,
+                    ashlar_overlap: 0.01,
+                    ashlar_max_shift: 15,
+                    ashlar_align_channel: 0,
+                    ashlar_output_channels: '1,1',
+                ]
+                """
+            }
+        }
+
+        then {
+            assert function.failed
+        }
+    }
+
+    test("Ashlar rejects overlap outside zero to one") {
+
+        function "validateAshlarParameters"
+
+        when {
+            function {
+                """
+                input[0] = [
+                    technology: 'cosmx',
+                    use_ashlar: true,
+                    reader_kwargs: null,
+                    ashlar_pixel_size: 0.120280945,
+                    ashlar_overlap: 1,
+                    ashlar_max_shift: 15,
+                    ashlar_align_channel: 0,
+                    ashlar_output_channels: null,
+                ]
+                """
+            }
+        }
+
+        then {
+            assert function.failed
+        }
+    }
+
+    test("Ashlar rejects fractional maximum shift") {
+
+        function "validateAshlarParameters"
+
+        when {
+            function {
+                """
+                input[0] = [
+                    technology: 'cosmx',
+                    use_ashlar: true,
+                    reader_kwargs: null,
+                    ashlar_pixel_size: 0.120280945,
+                    ashlar_overlap: 0.01,
+                    ashlar_max_shift: 1.5,
+                    ashlar_align_channel: 0,
+                    ashlar_output_channels: null,
+                ]
+                """
+            }
+        }
+
+        then {
+            assert function.failed
         }
     }
 }

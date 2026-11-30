@@ -8,6 +8,8 @@ include { softwareVersionsToYAML  } from '../subworkflows/nf-core/utils_nfcore_p
 include { methodsDescriptionText  } from '../subworkflows/local/utils_nfcore_sopa_pipeline'
 
 include { TO_SPATIALDATA          } from '../modules/local/to_spatialdata'
+include { COSMX_ASHLAR            } from '../modules/local/cosmx_ashlar'
+include { COSMX_TO_SPATIALDATA    } from '../modules/local/cosmx_to_spatialdata'
 include { MAKE_IMAGE_PATCHES      } from '../modules/local/make_image_patches'
 include { MAKE_TRANSCRIPT_PATCHES } from '../modules/local/make_transcript_patches'
 include { TISSUE_SEGMENTATION     } from '../modules/local/tissue_segmentation'
@@ -86,8 +88,20 @@ workflow SOPA {
         ch_input_spatialdata = ch_samplesheet.map { meta -> [meta, meta.data_dir, []] }
     }
 
-    (ch_spatialdata, versions) = TO_SPATIALDATA(ch_input_spatialdata)
-    ch_versions = ch_versions.mix(versions)
+    if (params.technology == "cosmx" && params.use_ashlar) {
+        ch_cosmx_raw = ch_input_spatialdata.map { meta, data_dir, _fullres_image_file -> [meta, data_dir] }
+        COSMX_ASHLAR(ch_cosmx_raw, argsCLI("ashlar"), file("${projectDir}/modules/local/cosmx_ashlar/prepare.py"))
+        ch_versions = ch_versions.mix(COSMX_ASHLAR.out.versions)
+
+        ch_cosmx_aligned = ch_cosmx_raw.join(COSMX_ASHLAR.out.aligned)
+        COSMX_TO_SPATIALDATA(ch_cosmx_aligned, file("${projectDir}/modules/local/cosmx_to_spatialdata/convert.py"))
+        ch_spatialdata = COSMX_TO_SPATIALDATA.out.sdata
+        ch_versions = ch_versions.mix(COSMX_TO_SPATIALDATA.out.versions)
+    }
+    else {
+        (ch_spatialdata, versions) = TO_SPATIALDATA(ch_input_spatialdata)
+        ch_versions = ch_versions.mix(versions)
+    }
 
     ch_explorer_raw = ch_spatialdata.map { meta, sdata_path -> [meta, sdata_path, params.technology == "xenium" ? meta.data_dir : []] }
     EXPLORER_RAW(ch_explorer_raw)

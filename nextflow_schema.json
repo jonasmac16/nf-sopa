@@ -239,6 +239,50 @@
             ],
             "fa_icon": "fas fa-arrows-alt-h"
         },
+        "ashlar_options": {
+            "title": "CosMx Ashlar alignment options",
+            "type": "object",
+            "description": "Optional SpatialHub/Ashlar FOV alignment for CosMx data using Apptainer or Singularity",
+            "default": "",
+            "properties": {
+                "use_ashlar": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Align all CosMx FOVs with SpatialHub/Ashlar before SpatialData conversion."
+                },
+                "ashlar_pixel_size": {
+                    "type": "number",
+                    "default": 0.120280945,
+                    "exclusiveMinimum": 0,
+                    "description": "CosMx pixel size in microns, used for alignment and pixel/micron transformations."
+                },
+                "ashlar_overlap": {
+                    "type": "number",
+                    "default": 0.01,
+                    "minimum": 0,
+                    "exclusiveMaximum": 1,
+                    "description": "FOV overlap fraction passed to SpatialHub/Ashlar."
+                },
+                "ashlar_max_shift": {
+                    "type": "integer",
+                    "default": 15,
+                    "minimum": 0,
+                    "description": "Maximum corrective FOV shift in microns."
+                },
+                "ashlar_align_channel": {
+                    "type": "integer",
+                    "default": 0,
+                    "minimum": 0,
+                    "description": "Zero-based channel index used for Ashlar alignment."
+                },
+                "ashlar_output_channels": {
+                    "type": "string",
+                    "pattern": "^\\d+(,\\s*\\d+)*$",
+                    "description": "Optional comma-separated zero-based channel indices to write; by default all channels are written."
+                }
+            },
+            "fa_icon": "fas fa-th-large"
+        },
         "patches": {
             "title": "Patches",
             "type": "object",
@@ -717,6 +761,9 @@
         },
         {
             "$ref": "#/$defs/reader"
+        },
+        {
+            "$ref": "#/$defs/ashlar_options"
         },
         {
             "$ref": "#/$defs/patches"
