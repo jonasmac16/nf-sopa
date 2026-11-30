@@ -28,6 +28,7 @@ def projectParameterNames() {
         'ashlar_max_shift',
         'ashlar_align_channel',
         'ashlar_output_channels',
+        'ashlar_filter_overlaps',
         // Patches
         'patch_width_pixel',
         'patch_overlap_pixel',
@@ -208,6 +209,7 @@ def validateNonNegativeInteger(String name, value) {
  */
 def validateAshlarParameters(params) {
     validateBoolean('use_ashlar', params.use_ashlar)
+    validateBoolean('ashlar_filter_overlaps', params.ashlar_filter_overlaps)
     if (!params.use_ashlar) {
         return
     }
@@ -217,7 +219,7 @@ def validateAshlarParameters(params) {
     if (params.reader_kwargs != null) {
         exit 1, "reader_kwargs is not supported when use_ashlar is enabled because conversion uses SpatialHub."
     }
-    ['ashlar_pixel_size', 'ashlar_overlap', 'ashlar_max_shift', 'ashlar_align_channel'].each { name ->
+    ['ashlar_pixel_size', 'ashlar_overlap', 'ashlar_max_shift', 'ashlar_align_channel', 'ashlar_filter_overlaps'].each { name ->
         if (params[name] == null) {
             exit 1, "Parameter '${name}' cannot be null when use_ashlar is enabled."
         }

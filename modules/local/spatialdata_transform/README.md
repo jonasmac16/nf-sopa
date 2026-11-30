@@ -63,7 +63,7 @@ The exact stage identifiers and their pipeline positions are:
 
 | Stage                           | Position                                                                                         |
 | ------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `after_conversion`              | After `TO_SPATIALDATA` and `EXPLORER_RAW`, before downstream modification/segmentation           |
+| `after_conversion`              | After SpatialData conversion, before `EXPLORER_RAW` and downstream modification/segmentation     |
 | `before_image_segmentation`     | After optional tissue segmentation and before `MAKE_IMAGE_PATCHES`                               |
 | `after_cellpose`                | After `RESOLVE_CELLPOSE`, before transcript patching or downstream transcript-based segmentation |
 | `after_stardist`                | After Stardist resolution                                                                        |
@@ -116,5 +116,6 @@ Manifests intentionally exclude unstable timestamps or nondeterministic values.
 
 - `SPATIALDATA_TRANSFORM` is a single Nextflow process that applies the operations for one sample/stage.
 - `SPATIALDATA_TRANSFORM_STAGE` is a thin subworkflow in `subworkflows/local/spatialdata_transform/` that invokes the process and returns both the transformed `[meta, sdata_path]` channel and a `versions.yml` channel. `workflows/sopa.nf` calls this subworkflow at each configured hook.
-- The process copies the input `.zarr` into its work directory before applying operations, so `EXPLORER_RAW` (which reads the unmodified converted object) cannot race a mutating transform.
+- At `after_conversion`, the transformed object feeds both `EXPLORER_RAW` and all downstream processing, so the raw explorer reflects conversion-stage operations while remaining pre-segmentation.
+- The process copies the input `.zarr` into its work directory before applying operations, providing safe task-local mutation and isolation from the staged input.
 - The `transform_module_dir` input hashes the Python implementation files, ensuring `-resume` invalidates cached transform tasks when operation code changes.

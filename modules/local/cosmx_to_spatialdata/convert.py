@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import importlib
 import math
-import runpy
 import shutil
 import sys
 from contextlib import redirect_stderr, redirect_stdout
@@ -151,8 +151,12 @@ def normalize_sdata(sdata_path: Path, transcript_csv: Path, pixel_size: float) -
     temporary_path.rename(sdata_path)
 
 
-def _run_spatialhub_make_zarr(arguments: list[str], log_path: Path, single_channel: bool) -> None:
-    """Run pinned SpatialHub conversion, preserving a squeezed singleton channel axis."""
+def _run_spatialhub_make_zarr(
+    arguments: list[str], log_path: Path, single_channel: bool, filter_overlaps: bool = True
+) -> None:
+    """Run pinned SpatialHub conversion with optional pseudo-SNR overlap filtering."""
+    spatialhub_module = importlib.import_module("spatialhub.scripts.cosmx_makeZarr")
+    original_filter_overlap_tx = spatialhub_module.filter_overlap_tx
     original_imread = tifffile.imread
     original_argv = sys.argv
 
@@ -162,11 +166,19 @@ def _run_spatialhub_make_zarr(arguments: list[str], log_path: Path, single_chann
             return image[np.newaxis, ...]
         return image
 
+    def retain_all_transcripts(transcripts, fovpos, tile_width, tile_height):
+        print("Overlap filtering disabled; retaining every aligned transcript, including FOV overlap duplicates.")
+        print(f"Input transcripts: {len(transcripts):,}")
+        print(f"Retained transcripts: {len(transcripts):,}")
+        return transcripts.copy()
+
     try:
         tifffile.imread = imread_preserving_channel
+        if not filter_overlaps:
+            spatialhub_module.filter_overlap_tx = retain_all_transcripts
         sys.argv = ["spatialhub.scripts.cosmx_makeZarr", *arguments]
         with log_path.open("w") as log, redirect_stdout(log), redirect_stderr(log):
-            runpy.run_module("spatialhub.scripts.cosmx_makeZarr", run_name="__main__")
+            spatialhub_module.main()
     except SystemExit as error:
         if error.code not in (None, 0):
             sys.stderr.write(log_path.read_text())
@@ -175,6 +187,7 @@ def _run_spatialhub_make_zarr(arguments: list[str], log_path: Path, single_chann
         sys.stderr.write(log_path.read_text())
         raise
     finally:
+        spatialhub_module.filter_overlap_tx = original_filter_overlap_tx
         sys.argv = original_argv
         tifffile.imread = original_imread
 
@@ -201,7 +214,12 @@ def run_conversion(args: argparse.Namespace) -> None:
         channel_names,
         str(output.resolve()),
     ]
-    _run_spatialhub_make_zarr(arguments, log_path, single_channel=len(channel_names.split(",")) == 1)
+    _run_spatialhub_make_zarr(
+        arguments,
+        log_path,
+        single_channel=len(channel_names.split(",")) == 1,
+        filter_overlaps=args.filter_overlaps,
+    )
     normalize_sdata(output, transcript_csv, args.pixel_size)
 
 
@@ -213,6 +231,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--tile-size", required=True)
     parser.add_argument("--channel-names", required=True)
     parser.add_argument("--pixel-size", type=float, required=True)
+    parser.add_argument("--filter-overlaps", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--output", required=True)
     parser.add_argument("--log", default="cosmx_makeZarr.log")
     args = parser.parse_args(argv)

@@ -22,6 +22,7 @@ process COSMX_TO_SPATIALDATA {
         --tile-size ${tile_size} \
         --channel-names ${channel_names} \
         --pixel-size ${params.ashlar_pixel_size} \
+        ${params.ashlar_filter_overlaps ? '--filter-overlaps' : '--no-filter-overlaps'} \
         --output ${meta.sdata_dir} \
         --log cosmx_makeZarr.log
 

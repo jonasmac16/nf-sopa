@@ -43,10 +43,9 @@ process SPATIALDATA_TRANSFORM {
     ${meta_json}
     METAJSON
 
-    # Work on a copy so that upstream readers (e.g. EXPLORER_RAW) cannot race
-    # a mutating transform on the same zarr directory. The staged input already
-    # uses ${meta.sdata_dir}, so copy to a temporary name first and then replace
-    # the staged directory with the transformed copy.
+    # Work on a task-local copy for safe mutation and isolation from the staged
+    # input. The staged input already uses ${meta.sdata_dir}, so copy to a
+    # temporary name first and then replace it with the transformed copy.
     cp -rL ${sdata_path} transformed.zarr
 
     python ${transform_module_dir}/transform.py \

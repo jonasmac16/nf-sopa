@@ -14,6 +14,16 @@ Use entries like:
 
 **Evidence/links:** Optional references to issues, papers, dataset revisions, or commands.
 
+## 2026-11-30: Optional SpatialHub overlap filtering before raw explorer export
+
+**Decision:** Add `ashlar_filter_overlaps = true` to control SpatialHub's pseudo-SNR transcript-overlap filter. When disabled, replace only that filter with an identity operation so all aligned transcripts and their existing identifiers, ordering, and coordinates are retained. Keep the existing `after_conversion` stage name but move it before `EXPLORER_RAW`; its output now feeds both raw explorer export and all downstream processing.
+
+**Rationale:** Some analyses need to retain overlap duplicates for a future alternative conversion-stage filtering method, without losing Ashlar's coordinate remapping or changing pseudo-SNR/channel/FOV behavior. Moving the established stage before raw export gives such operations one consistent input path. Retaining the `after_conversion` identifier avoids unnecessary configuration and manifest migrations, while `EXPLORER_RAW` retains its name but now means pre-segmentation rather than pre-transformation.
+
+**Consequences:** Default conversion remains unchanged. With filtering disabled, every aligned transcript is retained and raw-max-derived global cell IDs continue to be reconstructed independently during normalization. The conversion log explicitly records the opt-out and input/retained counts. Task-local Zarr copying remains in place for safe mutation and input isolation. No alternative transcript-filtering operation is introduced in this increment.
+
+**Evidence/links:** Exact synthetic integration checks cover both the default 10-transcript result and the filtering-disabled 11-transcript result, including the retained raw-max overlap transcript and duplicate stitched coordinates.
+
 ## 2026-11-30: CosMx FOV alignment through SpatialHub Ashlar
 
 **Decision:** Add an opt-in CosMx conversion branch that runs SpatialHub's `cosmx_runAshlar` followed by `cosmx_makeZarr` for every FOV in the positions file. Use the supplied Apptainer/Singularity SIF image through ORAS; do not offer an image-only or Docker/Conda fallback.
@@ -101,6 +111,8 @@ Use entries like:
 **Evidence/links:** Implementation in `modules/local/spatialdata_transform/operations.py`; reference code at `https://github.com/WEHI-SODA-Hub/sp_segment/blob/02bc645a7c53fb3b73deb272963d7a7adf316c6c/bin/combine_channels.py`.
 
 ## 2026-11-24: Generic SpatialData transformation framework
+
+**Superseded for `after_conversion`/`EXPLORER_RAW` ordering by the 2026-11-30 decision above.** The statements below describe the original implementation.
 
 **Decision:** Add a reusable Nextflow process (`SPATIALDATA_TRANSFORM`) and a thin subworkflow (`SPATIALDATA_TRANSFORM_STAGE`) that apply a configured, ordered list of registered Python operations to the pipeline-generated SpatialData object at eight fixed pipeline boundaries. The process copies the input `.zarr` into its work directory before mutating it, so `EXPLORER_RAW` always reads the unmodified converted object and cannot race a transform.
 

@@ -35,6 +35,34 @@ nextflow_pipeline {
         }
     }
 
+    test("retains every aligned transcript when overlap filtering is disabled") {
+
+        when {
+            params {
+                outdir = "$outputDir"
+                ashlar_filter_overlaps = false
+            }
+        }
+
+        then {
+            assert workflow.success
+            def report = new groovy.json.JsonSlurper().parse(file("$outputDir/validation.json"))
+            if (report.skipped) {
+                assert !report.validated
+                assert report.reason == "Apptainer or Singularity is required"
+            }
+            else {
+                assert report.validated
+                assert report.fovs == [1, 2]
+                assert report.channels == ["PanCK", "DNA"]
+                assert report.n_transcripts == 11
+                assert report.removed_transcripts == 0
+                assert report.transcript_patches == 1
+                assert path("$outputDir/synthetic_ashlar/cosmx_makeZarr.log").text.contains("Overlap filtering disabled")
+            }
+        }
+    }
+
     test("preserves a single selected output channel") {
 
         when {

@@ -103,15 +103,15 @@ workflow SOPA {
         ch_versions = ch_versions.mix(versions)
     }
 
-    ch_explorer_raw = ch_spatialdata.map { meta, sdata_path -> [meta, sdata_path, params.technology == "xenium" ? meta.data_dir : []] }
-    EXPLORER_RAW(ch_explorer_raw)
-
     if (has_stage_ops('after_conversion')) {
         (ch_after_conversion, versions) = SPATIALDATA_TRANSFORM_AFTER_CONVERSION(ch_spatialdata.map { meta, sdata_path -> [meta, sdata_path] }, 'after_conversion', stage_operations_json('after_conversion'), params.technology)
         ch_versions = ch_versions.mix(versions)
     } else {
         ch_after_conversion = ch_spatialdata
     }
+
+    ch_explorer_raw = ch_after_conversion.map { meta, sdata_path -> [meta, sdata_path, params.technology == "xenium" ? meta.data_dir : []] }
+    EXPLORER_RAW(ch_explorer_raw)
 
     if (params.use_tissue_segmentation) {
         ch_tissue_seg = TISSUE_SEGMENTATION(ch_after_conversion, argsCLI("tissue_segmentation"))

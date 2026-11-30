@@ -10,17 +10,20 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 import numpy as np
 import pandas as pd
 import spatialdata
+import tifffile
 from spatialdata import SpatialData
 from spatialdata.models import Image2DModel, PointsModel
 from spatialdata.transformations import Scale, get_transformation
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from convert import normalize_sdata, read_max_cell_id  # noqa: E402
+from convert import _run_spatialhub_make_zarr, normalize_sdata, read_max_cell_id  # noqa: E402
 
 
 class ConvertTests(unittest.TestCase):
@@ -105,6 +108,56 @@ class ConvertTests(unittest.TestCase):
         pd.DataFrame({"not_cell_id": [1]}).to_csv(raw_path, index=False)
         with self.assertRaises(ValueError):
             read_max_cell_id(raw_path)
+
+    def test_disabled_overlap_filter_retains_an_independent_copy_and_restores_wrappers(self):
+        transcripts = pd.DataFrame({"FOV": [1, 2], "cell_ID": [4, 50]})
+        original_filter = mock.Mock()
+        retained = []
+        fake_module = SimpleNamespace(filter_overlap_tx=original_filter)
+        original_argv = sys.argv
+        original_imread = tifffile.imread
+
+        def run_main():
+            self.assertEqual(sys.argv, ["spatialhub.scripts.cosmx_makeZarr", "--example"])
+            result = fake_module.filter_overlap_tx(transcripts, None, 64, 64)
+            retained.append(result)
+
+        fake_module.main = run_main
+        log_path = self.root / "conversion.log"
+        with mock.patch("convert.importlib.import_module", return_value=fake_module):
+            _run_spatialhub_make_zarr(["--example"], log_path, single_channel=False, filter_overlaps=False)
+
+        self.assertEqual(len(retained), 1)
+        self.assertIsNot(retained[0], transcripts)
+        pd.testing.assert_frame_equal(retained[0], transcripts)
+        original_filter.assert_not_called()
+        self.assertIs(sys.argv, original_argv)
+        self.assertIs(tifffile.imread, original_imread)
+        self.assertIs(fake_module.filter_overlap_tx, original_filter)
+        log = log_path.read_text()
+        self.assertIn("Overlap filtering disabled", log)
+        self.assertIn("Input transcripts: 2", log)
+        self.assertIn("Retained transcripts: 2", log)
+
+    def test_spatialhub_filter_wrapper_is_restored_after_an_error(self):
+        original_filter = mock.Mock()
+        fake_module = SimpleNamespace(filter_overlap_tx=original_filter)
+        original_argv = sys.argv
+        original_imread = tifffile.imread
+
+        def fail_main():
+            raise RuntimeError("conversion failed")
+
+        fake_module.main = fail_main
+        with mock.patch("convert.importlib.import_module", return_value=fake_module):
+            with self.assertRaisesRegex(RuntimeError, "conversion failed"):
+                _run_spatialhub_make_zarr(
+                    [], self.root / "conversion.log", single_channel=False, filter_overlaps=False
+                )
+
+        self.assertIs(sys.argv, original_argv)
+        self.assertIs(tifffile.imread, original_imread)
+        self.assertIs(fake_module.filter_overlap_tx, original_filter)
 
 
 if __name__ == "__main__":

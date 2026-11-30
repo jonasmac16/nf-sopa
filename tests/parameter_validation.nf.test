@@ -219,6 +219,7 @@ nextflow_function {
                 ashlar_max_shift = 15
                 ashlar_align_channel = 0
                 ashlar_output_channels = null
+                ashlar_filter_overlaps = true
             }
             function {
                 """
@@ -246,6 +247,7 @@ nextflow_function {
                     ashlar_overlap: 0.01,
                     ashlar_max_shift: 15,
                     ashlar_align_channel: 0,
+                    ashlar_filter_overlaps: true,
                     ashlar_output_channels: '0,2',
                 ]
                 """
@@ -272,6 +274,7 @@ nextflow_function {
                     ashlar_overlap: 0.01,
                     ashlar_max_shift: 15,
                     ashlar_align_channel: 0,
+                    ashlar_filter_overlaps: true,
                     ashlar_output_channels: null,
                 ]
                 """
@@ -298,6 +301,7 @@ nextflow_function {
                     ashlar_overlap: 0.01,
                     ashlar_max_shift: 15,
                     ashlar_align_channel: 0,
+                    ashlar_filter_overlaps: true,
                     ashlar_output_channels: null,
                 ]
                 """
@@ -324,6 +328,7 @@ nextflow_function {
                     ashlar_overlap: 0.01,
                     ashlar_max_shift: 15,
                     ashlar_align_channel: 0,
+                    ashlar_filter_overlaps: true,
                     ashlar_output_channels: '1,1',
                 ]
                 """
@@ -350,6 +355,7 @@ nextflow_function {
                     ashlar_overlap: 1,
                     ashlar_max_shift: 15,
                     ashlar_align_channel: 0,
+                    ashlar_filter_overlaps: true,
                     ashlar_output_channels: null,
                 ]
                 """
@@ -376,6 +382,108 @@ nextflow_function {
                     ashlar_overlap: 0.01,
                     ashlar_max_shift: 1.5,
                     ashlar_align_channel: 0,
+                    ashlar_filter_overlaps: true,
+                    ashlar_output_channels: null,
+                ]
+                """
+            }
+        }
+
+        then {
+            assert function.failed
+        }
+    }
+
+    test("Ashlar overlap filtering defaults to enabled") {
+
+        function "validateParameters"
+
+        when {
+            params {
+                technology = 'cosmx'
+                use_ashlar = true
+            }
+            function {
+                """
+                """
+            }
+        }
+
+        then {
+            assert function.success
+        }
+    }
+
+    test("Ashlar accepts disabled overlap filtering") {
+
+        function "validateAshlarParameters"
+
+        when {
+            function {
+                """
+                input[0] = [
+                    technology: 'cosmx',
+                    use_ashlar: true,
+                    reader_kwargs: null,
+                    ashlar_pixel_size: 0.120280945,
+                    ashlar_overlap: 0.01,
+                    ashlar_max_shift: 15,
+                    ashlar_align_channel: 0,
+                    ashlar_filter_overlaps: false,
+                    ashlar_output_channels: null,
+                ]
+                """
+            }
+        }
+
+        then {
+            assert function.success
+        }
+    }
+
+    test("Ashlar rejects non-Boolean overlap filtering") {
+
+        function "validateAshlarParameters"
+
+        when {
+            function {
+                """
+                input[0] = [
+                    technology: 'cosmx',
+                    use_ashlar: true,
+                    reader_kwargs: null,
+                    ashlar_pixel_size: 0.120280945,
+                    ashlar_overlap: 0.01,
+                    ashlar_max_shift: 15,
+                    ashlar_align_channel: 0,
+                    ashlar_filter_overlaps: 'false',
+                    ashlar_output_channels: null,
+                ]
+                """
+            }
+        }
+
+        then {
+            assert function.failed
+        }
+    }
+
+    test("Ashlar rejects null overlap filtering when enabled") {
+
+        function "validateAshlarParameters"
+
+        when {
+            function {
+                """
+                input[0] = [
+                    technology: 'cosmx',
+                    use_ashlar: true,
+                    reader_kwargs: null,
+                    ashlar_pixel_size: 0.120280945,
+                    ashlar_overlap: 0.01,
+                    ashlar_max_shift: 15,
+                    ashlar_align_channel: 0,
+                    ashlar_filter_overlaps: null,
                     ashlar_output_channels: null,
                 ]
                 """

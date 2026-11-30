@@ -43,7 +43,7 @@ Refer to the [SpatialData docs](https://spatialdata.scverse.org/en/stable/) for 
 
 </details>
 
-The `{sample}.explorer` directory can be used for visualization and quick analysis.
+The `{sample}.explorer` directory can be used for visualization and quick analysis. The initial raw explorer export (`EXPLORER_RAW`) receives the converted SpatialData object after any `after_conversion` operations, but before tissue, image, or transcript segmentation. Those same transformed data continue through downstream processing. For Xenium inputs, Sopa can still reuse the vendor's raw image and transcript assets from the input directory during raw explorer export.
 
 ### CosMx Ashlar outputs
 
@@ -56,7 +56,7 @@ When `--use_ashlar` is enabled, `{sample}_ashlar/` contains:
 - `cosmx_runAshlar.log`: alignment log.
 - `cosmx_makeZarr.log`: SpatialHub conversion log, including transcript overlap-filtering summaries.
 
-SpatialHub applies the aligned positions to the transcripts and filters duplicate transcripts in overlapping FOV regions by FOV pseudo-SNR. The final `{sample}.zarr` preserves CosMx channel names and global cell identifiers, stores transcript coordinates in microns, and includes the corresponding transformation to stitched image pixels for downstream Sopa processing.
+SpatialHub applies the aligned positions to the transcripts and, by default, filters duplicate transcripts in overlapping FOV regions by FOV pseudo-SNR. With `--ashlar_filter_overlaps false`, the log records that filtering was disabled and all aligned transcripts, including overlap duplicates, are retained. The final `{sample}.zarr` preserves CosMx channel names and global cell identifiers, stores transcript coordinates in microns, and includes the corresponding transformation to stitched image pixels for downstream Sopa processing.
 
 ### VisiumHD-specific outputs
 

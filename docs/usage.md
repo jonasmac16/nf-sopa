@@ -141,7 +141,7 @@ nextflow run . \
 
 Ashlar aligns **all FOVs** in the sample's unique `*_fov_positions_file.csv` or `*_fov_positions_file.csv.gz`. The raw directory must also contain one `*_tx_file.csv` or `*_tx_file.csv.gz` and a `Morphology2D` directory. SpatialHub expects morphology filenames with a common prefix and uppercase, five-digit FOV names such as `sample_F00001.TIF`.
 
-This step does more than stitch the image: SpatialHub applies the aligned FOV positions to transcript coordinates and removes duplicate transcripts in overlapping FOV regions using its pseudo-SNR rule. Channel names are recovered from the raw morphology metadata. The resulting points are converted to Sopa's micron-based coordinate convention with a matching transformation back to stitched image pixels.
+This step does more than stitch the image: SpatialHub applies the aligned FOV positions to transcript coordinates and, by default, removes duplicate transcripts in overlapping FOV regions using its pseudo-SNR rule. Set `--ashlar_filter_overlaps false` to retain every aligned transcript, including overlap duplicates, while preserving the coordinate remapping. Disabling the built-in filter is intended to allow a future alternative filter at the `after_conversion` stage. Channel names are recovered from the raw morphology metadata. The resulting points are converted to Sopa's micron-based coordinate convention with a matching transformation back to stitched image pixels.
 
 > [!IMPORTANT]
 > The supplied container is a Singularity/Apptainer SIF artifact pulled through ORAS. Ashlar therefore requires the `apptainer` or `singularity` profile; Docker and Conda are not supported for this branch. The pipeline uses `oras://ghcr.io/jonasmac16/spatialhub-0.1.1-ashlar-1.20.0-sopa-2.2.12:latest` automatically. `reader_kwargs` is incompatible with `--use_ashlar` because conversion is performed by SpatialHub rather than Sopa's CosMx reader.
@@ -155,6 +155,7 @@ The following parameters control alignment:
 | `ashlar_max_shift`        | `15`          | Maximum corrective FOV shift in microns (non-negative integer).                             |
 | `ashlar_align_channel`    | `0`           | Zero-based channel index used for alignment.                                                |
 | `ashlar_output_channels`  | `null`        | Optional comma-separated, zero-based output channel indices, for example `"0,2,4"`.         |
+| `ashlar_filter_overlaps`  | `true`        | Remove overlap duplicates by pseudo-SNR; set to `false` to retain all aligned transcripts.  |
 
 ## Generic SpatialData transformations
 
@@ -179,7 +180,7 @@ Operations are executed in the order they appear in the list, but only at their 
 
 | Stage                           | Position                                                                                       |
 | ------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `after_conversion`              | After raw data conversion and raw explorer export, before downstream modification/segmentation |
+| `after_conversion`              | After raw data conversion, before raw explorer export and downstream modification/segmentation |
 | `before_image_segmentation`     | After optional tissue segmentation and before image-patch creation                             |
 | `after_cellpose`                | After Cellpose resolution                                                                      |
 | `after_stardist`                | After Stardist resolution                                                                      |

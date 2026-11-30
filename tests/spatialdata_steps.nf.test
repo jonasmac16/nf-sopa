@@ -131,13 +131,14 @@ nextflow_pipeline {
         }
     }
 
-    test("Raw explorer output is produced with after_conversion transform") {
+    test("after_conversion transform feeds raw explorer and downstream processing") {
 
         when {
             params {
                 outdir = "$outputDir"
                 spatialdata_steps = [
-                    [name: 'noop', stage: 'after_conversion', args: [:]]
+                    [name: 'add_test_shapes', stage: 'after_conversion', args: [shapes_key: 'conversion_transform_marker']],
+                    [name: 'assert_element', stage: 'before_output', args: [element_type: 'shapes', element_key: 'conversion_transform_marker']]
                 ]
             }
         }
@@ -146,11 +147,66 @@ nextflow_pipeline {
             assert workflow.success
             assert file("$outputDir/pipeline_info/spatialdata_steps/sample_name/after_conversion.json").exists()
 
-            // EXPLORER_RAW writes morphology* and optional transcripts* files.
+            // Nextflow's trace duration runs from submission to completion.
+            // Raw must therefore be submitted no earlier than transform completion.
+            def trace_file = file("$outputDir/../meta/trace.csv")
+            def trace_lines = trace_file.readLines()
+            def trace_header = trace_lines.first().split('\t') as List
+            def trace = trace_lines.tail().collect { line ->
+                [trace_header, line.split('\t', -1) as List].transpose().collectEntries { key, value -> [(key): value] }
+            }
+            def transform_trace = trace.find { it.name.contains('SPATIALDATA_TRANSFORM_AFTER_CONVERSION') }
+            def raw_trace = trace.find { it.name.contains('EXPLORER_RAW') }
+            assert transform_trace?.status == 'COMPLETED'
+            assert raw_trace?.status == 'COMPLETED'
+            def parse_timestamp = { value ->
+                java.time.LocalDateTime.parse(value.replace(' ', 'T'))
+            }
+            def parse_duration_millis = { value ->
+                double millis = 0
+                value.split(' ').each { part ->
+                    if (part.endsWith('ms')) {
+                        millis += (part - 'ms') as double
+                    } else if (part.endsWith('s')) {
+                        millis += ((part - 's') as double) * 1000
+                    } else if (part.endsWith('m')) {
+                        millis += ((part - 'm') as double) * 60_000
+                    } else if (part.endsWith('h')) {
+                        millis += ((part - 'h') as double) * 3_600_000
+                    } else {
+                        assert false: "Unsupported trace duration component: ${part}"
+                    }
+                }
+                Math.round(millis)
+            }
+            def transform_complete = parse_timestamp(transform_trace.submit).plus(
+                parse_duration_millis(transform_trace.duration), java.time.temporal.ChronoUnit.MILLIS
+            )
+            def raw_submit = parse_timestamp(raw_trace.submit)
+            // Human-readable trace durations are rounded to 0.1 seconds.
+            assert !raw_submit.plus(100, java.time.temporal.ChronoUnit.MILLIS).isBefore(transform_complete),
+                "EXPLORER_RAW was submitted at ${raw_trace.submit}, before after_conversion completed around ${transform_complete}"
+
+            // Follow the raw task's staged input symlink and verify that it is
+            // the transformed object, not merely an appropriately timed task.
+            def hash_parts = raw_trace.hash.split('/')
+            def raw_work = file("$outputDir/../work/${hash_parts[0]}").listFiles().find {
+                it.name.startsWith(hash_parts[1])
+            }
+            assert raw_work != null
+            assert file("${raw_work}/sample_name.zarr/shapes/conversion_transform_marker").isDirectory()
+
             def explorer_dir = file("$outputDir/sample_name.explorer")
             assert explorer_dir.exists()
             def raw_files = explorer_dir.listFiles().findAll { it.name.startsWith('morphology') || it.name.startsWith('transcripts') }
             assert raw_files.size() > 0, "No raw explorer morphology/transcripts outputs found"
+
+            // The identical conversion-stage mutation remains visible downstream.
+            assert file("$outputDir/sample_name.zarr/shapes/conversion_transform_marker").isDirectory()
+            def final_manifest = new groovy.json.JsonSlurper().parse(
+                file("$outputDir/pipeline_info/spatialdata_steps/sample_name/before_output.json")
+            )
+            assert final_manifest.operations[0].report.found
         }
     }
 

@@ -4,6 +4,7 @@ include { COSMX_ASHLAR } from '../modules/local/cosmx_ashlar'
 include { COSMX_TO_SPATIALDATA } from '../modules/local/cosmx_to_spatialdata'
 
 params.ashlar_pixel_size = 0.120280945
+params.ashlar_filter_overlaps = true
 params.single_channel = false
 
 process MAKE_COSMX_FIXTURE {
@@ -115,14 +116,22 @@ process VALIDATE_COSMX_ASHLAR {
 
     main = sdata.points["main"].compute()
     ctrl = sdata.points["ctrl"].compute()
-    assert len(main) == 7
+    filter_overlaps = ${params.ashlar_filter_overlaps ? 'True' : 'False'}
+    expected_main_ids = [52, 53, 54, 103, 104, 105, 55] if filter_overlaps else [52, 53, 54, 103, 104, 105, 55, 152]
+    assert len(main) == len(expected_main_ids)
     assert len(ctrl) == 3
-    assert main["global_cell_id"].tolist() == [52, 53, 54, 103, 104, 105, 55]
-    assert 50 not in main["cell_ID"].tolist()
+    assert main["global_cell_id"].tolist() == expected_main_ids
+    assert (50 in main["cell_ID"].tolist()) != filter_overlaps
     pixels = to_intrinsic(sdata, sdata.points["main"], "image").compute()
     expected_pixels = np.array(
         [[8.0, 8.0], [16.0, 16.0], [24.0, 24.0], [80.0, 32.0], [88.0, 40.0], [96.0, 48.0], [56.0, 8.0]]
+        + ([] if filter_overlaps else [[56.0, 8.0]])
     )
+    if not filter_overlaps:
+        assert 2 * (50 + 1) + 50 == 152
+        duplicates = main[(main["x"] / 0.120280945 - 56).abs() < 1e-6]
+        duplicates = duplicates[(duplicates["y"] / 0.120280945 - 8).abs() < 1e-6]
+        assert duplicates["global_cell_id"].tolist() == [55, 152]
     np.testing.assert_allclose(pixels[["x", "y"]].to_numpy(), expected_pixels, rtol=0, atol=1e-6)
     np.testing.assert_allclose(
         main[["x", "y"]].to_numpy(), expected_pixels * 0.120280945, rtol=0, atol=1e-6

@@ -279,6 +279,11 @@
                     "type": "string",
                     "pattern": "^\\d+(,\\s*\\d+)*$",
                     "description": "Optional comma-separated zero-based channel indices to write; by default all channels are written."
+                },
+                "ashlar_filter_overlaps": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Remove duplicate transcripts in overlapping FOV regions using SpatialHub's pseudo-SNR rule. Set to false to retain all aligned transcripts."
                 }
             },
             "fa_icon": "fas fa-th-large"
