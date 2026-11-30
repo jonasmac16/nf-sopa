@@ -103,8 +103,12 @@ def _normalize_points(points: dd.DataFrame, max_cell_id: int, pixel_size: float)
 
 
 def _validate_normalized(sdata: spatialdata.SpatialData, point_keys: list[str], pixel_size: float) -> None:
-    if sdata.attrs.get(SOPA_CELL_SEGMENTATION) != "image" or "image" not in sdata.images:
+    if "stitched_image" not in sdata.images:
+        raise ValueError("Normalized SpatialData is missing images['stitched_image']")
+    if sdata.attrs.get(SOPA_CELL_SEGMENTATION) != "stitched_image":
         raise ValueError("Normalized SpatialData has an invalid cell_segmentation_image attribute")
+    if "image" in sdata.images:
+        raise ValueError("Normalized SpatialData must not retain the raw top-level 'image' element")
     if sdata.attrs.get(SOPA_TRANSCRIPTS) != "main" or "main" not in sdata.points:
         raise ValueError("Normalized SpatialData has an invalid transcripts_dataframe attribute")
     if list(sdata.attrs.get(SOPA_PRIOR_TUPLE, [])) != ["global_cell_id", 0]:
@@ -136,7 +140,9 @@ def normalize_sdata(sdata_path: Path, transcript_csv: Path, pixel_size: float) -
     for key in point_keys:
         sdata.points[key] = _normalize_points(sdata.points[key], max_cell_id, pixel_size)
 
-    sdata.attrs[SOPA_CELL_SEGMENTATION] = "image"
+    image = sdata.images.pop("image")
+    sdata.images["stitched_image"] = image
+    sdata.attrs[SOPA_CELL_SEGMENTATION] = "stitched_image"
     sdata.attrs[SOPA_TRANSCRIPTS] = "main"
     sdata.attrs[SOPA_PRIOR_TUPLE] = ("global_cell_id", 0)
 

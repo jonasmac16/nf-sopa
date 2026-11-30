@@ -56,8 +56,15 @@ class ConvertTests(unittest.TestCase):
                 "z": [1.0],
             }
         )
+        pixels = np.arange(1, 101, dtype=np.uint16).reshape(1, 10, 10)
         sdata = SpatialData(
-            images={"image": Image2DModel.parse(np.zeros((1, 10, 10), dtype=np.uint16), c_coords=["DNA"])},
+            images={
+                "image": Image2DModel.parse(
+                    pixels,
+                    c_coords=["DNA"],
+                    transformations={"global": Scale([3.0, 3.0], axes=("x", "y"))},
+                )
+            },
             points={
                 "main": PointsModel.parse(main, feature_key="target"),
                 "ctrl": PointsModel.parse(ctrl, feature_key="target"),
@@ -74,12 +81,31 @@ class ConvertTests(unittest.TestCase):
         zarr_path, raw_path = self._write_inputs()
         self.assertEqual(read_max_cell_id(raw_path), 50)
 
+        source = spatialdata.read_zarr(zarr_path)
+        expected_pixels = source.images["image"].compute().to_numpy()
+        expected_channels = [str(channel) for channel in source.images["image"].coords["c"].values]
+        expected_transformation = get_transformation(source.images["image"], "global")
+
         normalize_sdata(zarr_path, raw_path, 0.5)
         result = spatialdata.read_zarr(zarr_path)
 
-        self.assertEqual(result.attrs["cell_segmentation_image"], "image")
+        self.assertIn("stitched_image", result.images)
+        self.assertNotIn("image", result.images)
+        self.assertEqual(result.attrs["cell_segmentation_image"], "stitched_image")
         self.assertEqual(result.attrs["transcripts_dataframe"], "main")
         self.assertEqual(list(result.attrs["transcript_to_cell_assignment"]), ["global_cell_id", 0])
+
+        stitched = result.images["stitched_image"]
+        self.assertEqual([str(channel) for channel in stitched.coords["c"].values], expected_channels)
+        stitched_pixels = stitched.compute().to_numpy()
+        np.testing.assert_array_equal(stitched_pixels, expected_pixels)
+        self.assertTrue((stitched_pixels != 0).all())
+        image_transformation = get_transformation(stitched, "global")
+        self.assertIsInstance(image_transformation, Scale)
+        self.assertEqual(tuple(image_transformation.axes), tuple(expected_transformation.axes))
+        np.testing.assert_allclose(image_transformation.scale, expected_transformation.scale)
+        axis_scales = dict(zip(image_transformation.axes, np.asarray(image_transformation.scale)))
+        np.testing.assert_allclose([axis_scales["x"], axis_scales["y"]], [3.0, 3.0])
 
         main = result.points["main"].compute()
         np.testing.assert_allclose(main["x"], [50.0, 100.0, 150.0])

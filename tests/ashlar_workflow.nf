@@ -103,14 +103,15 @@ process VALIDATE_COSMX_ASHLAR {
         assert channel_handle.read().strip() == "${expected_csv}"
 
     sdata = read_zarr_standardized("${zarr}")
-    assert sdata.attrs["cell_segmentation_image"] == "image"
+    assert sdata.attrs["cell_segmentation_image"] == "stitched_image"
     assert sdata.attrs["transcripts_dataframe"] == "main"
     assert list(sdata.attrs["transcript_to_cell_assignment"]) == ["global_cell_id", 0]
-    channels = [str(channel) for channel in sdata.images["image"].coords["c"].values]
+    assert "image" not in sdata.images
+    channels = [str(channel) for channel in sdata.images["stitched_image"].coords["c"].values]
     assert channels == expected_channels
     source_fov1 = tifffile.imread("${raw_dir}/Morphology2D/sample_F00001.TIF")[1]
     source_fov2 = tifffile.imread("${raw_dir}/Morphology2D/sample_F00002.TIF")[1]
-    stitched_dna = sdata.images["image"].sel(c="DNA").compute().to_numpy()
+    stitched_dna = sdata.images["stitched_image"].sel(c="DNA").compute().to_numpy()
     np.testing.assert_array_equal(stitched_dna[:, :48], source_fov1[:, :48])
     np.testing.assert_array_equal(stitched_dna[:, 64:], source_fov2[:, 16:])
 
@@ -122,7 +123,7 @@ process VALIDATE_COSMX_ASHLAR {
     assert len(ctrl) == 3
     assert main["global_cell_id"].tolist() == expected_main_ids
     assert (50 in main["cell_ID"].tolist()) != filter_overlaps
-    pixels = to_intrinsic(sdata, sdata.points["main"], "image").compute()
+    pixels = to_intrinsic(sdata, sdata.points["main"], "stitched_image").compute()
     expected_pixels = np.array(
         [[8.0, 8.0], [16.0, 16.0], [24.0, 24.0], [80.0, 32.0], [88.0, 40.0], [96.0, 48.0], [56.0, 8.0]]
         + ([] if filter_overlaps else [[56.0, 8.0]])

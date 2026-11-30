@@ -56,7 +56,7 @@ When `--use_ashlar` is enabled, `{sample}_ashlar/` contains:
 - `cosmx_runAshlar.log`: alignment log.
 - `cosmx_makeZarr.log`: SpatialHub conversion log, including transcript overlap-filtering summaries.
 
-SpatialHub applies the aligned positions to the transcripts and, by default, filters duplicate transcripts in overlapping FOV regions by FOV pseudo-SNR. With `--ashlar_filter_overlaps false`, the log records that filtering was disabled and all aligned transcripts, including overlap duplicates, are retained. The final `{sample}.zarr` preserves CosMx channel names and global cell identifiers, stores transcript coordinates in microns, and includes the corresponding transformation to stitched image pixels for downstream Sopa processing.
+SpatialHub applies the aligned positions to the transcripts and, by default, filters duplicate transcripts in overlapping FOV regions by FOV pseudo-SNR. With `--ashlar_filter_overlaps false`, the log records that filtering was disabled and all aligned transcripts, including overlap duplicates, are retained. The final `{sample}.zarr` stores the stitched image as `images["stitched_image"]` and registers it with `cell_segmentation_image = "stitched_image"`, matching the image element key used by the standard Sopa CosMx reader. It preserves CosMx channel names and global cell identifiers, stores transcript coordinates in microns, and includes the corresponding transformation to stitched image pixels for downstream Sopa processing. The published `{sample}_ashlar/image.ome.tiff` filename is unchanged.
 
 ### VisiumHD-specific outputs
 
