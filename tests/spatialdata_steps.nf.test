@@ -289,6 +289,73 @@ nextflow_pipeline {
         }
     }
 
+    test("Background correction creates a corrected cell segmentation image") {
+
+        when {
+            params {
+                outdir = "$outputDir"
+                spatialdata_steps = [
+                    [name: 'background_correction', stage: 'before_image_segmentation', args: [
+                        image_key: 'image',
+                        output_image_key: 'background_corrected',
+                        channels: ['DAPI', 'CK'],
+                        method: 'rolling_ball',
+                        radius: 5,
+                        pre_smooth_sigma: 1.0
+                    ]]
+                ]
+            }
+        }
+
+        then {
+            assert workflow.success
+
+            def manifest = file("$outputDir/pipeline_info/spatialdata_steps/sample_name/before_image_segmentation.json")
+            assert manifest.exists()
+
+            def parsed = new groovy.json.JsonSlurper().parse(manifest)
+            def report = parsed.operations[0].report
+            assert report.image_key == 'image'
+            assert report.output_image_key == 'background_corrected'
+            assert report.channels == ['DAPI', 'CK']
+            assert report.method == 'rolling_ball'
+            assert report.method_args.radius == 5
+            assert report.pre_smooth_sigma == 1.0
+            assert report.input_dtype == 'uint8'
+            assert report.output_dtype == 'uint8'
+            assert parsed.after_summary.images.contains('background_corrected')
+
+            // The corrected image is persisted in the final Zarr output.
+            assert file("$outputDir/sample_name.zarr/images/background_corrected").exists()
+
+            // Argument transport works end to end and downstream Proseg
+            // segmentation and channel aggregation ran on the transformed object.
+            assert file("$outputDir/sample_name.zarr/tables/table/X/zarr.json").exists()
+            assert file("$outputDir/sample_name.explorer/experiment.xenium").exists()
+        }
+    }
+
+    test("Legacy in-place background correction without output_image_key fails early") {
+
+        when {
+            params {
+                outdir = "$outputDir"
+                spatialdata_steps = [
+                    [name: 'background_correction', stage: 'before_image_segmentation', args: [
+                        image_key: 'image',
+                        channel: 'DAPI',
+                        method: 'rolling_ball',
+                        radius: 5
+                    ]]
+                ]
+            }
+        }
+
+        then {
+            assert workflow.failed
+        }
+    }
+
     test("after_cellpose rejected when cellpose is not enabled") {
 
         when {

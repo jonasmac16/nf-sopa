@@ -271,11 +271,14 @@ def getSpatialDataStepOperationMetadata() {
         ],
         background_correction: [
             supported_stages: ['before_image_segmentation'],
-            required_args: ['image_key', 'channel', 'method'],
+            required_args: ['image_key', 'output_image_key', 'method'],
             arg_types: [
                 image_key: 'string',
+                output_image_key: 'string',
                 channel: 'string',
+                channels: 'list',
                 method: 'string',
+                pre_smooth_sigma: 'number',
             ],
         ],
         merge_channels: [

@@ -14,6 +14,29 @@ Use entries like:
 
 **Evidence/links:** Optional references to issues, papers, dataset revisions, or commands.
 
+## 2026-12-01: Full-resolution, new-image background correction
+
+**Decision:** Replace the in-place, per-scale `background_correction` operation with a full-resolution, new-image implementation. `output_image_key` becomes mandatory: the source image is never modified, the corrected image is stored under the new key, and `sdata.attrs['cell_segmentation_image']` is set to it. One channel (`channel`) or an ordered list of unique channels (`channels`) — exactly one of the two — is corrected with a single shared method and parameter set.
+
+**Rationale:**
+
+- All arithmetic runs on a `float64` working copy before a single clip/cast back to the source dtype. The historical in-place implementation performed `uint16` subtraction directly, so any pixel darker than its estimated background wrapped around to a huge value; the same hazard existed for `subtract_constant` on pixels below the constant.
+- With `pre_smooth_sigma` (rolling ball only), a Gaussian-pre-smoothed *copy* is used solely to estimate the background (scikit-image documents rolling-ball sensitivity to impulse noise). The estimate is always subtracted from the original, unsmoothed pixels, and the smoothed intermediate is never saved. Pre-smoothing is a separate lazy/global filtering step (dask-image for Dask, SciPy for NumPy), never inside rolling-ball blocks.
+- The rolling ball uses the existing scikit-image default kernel. We do not claim equivalence to Fiji's sliding-paraboloid algorithm; results legitimately differ.
+- Only the full resolution (`scale0` for multiscale images, selected by name) is corrected; the output pyramid is regenerated (mean downscaling, SpatialData's floor-division trim rule) from the corrected full resolution with source-derived scale factors. Correcting each source level independently made levels mutually inconsistent; regeneration guarantees consistency. Ambiguous (multiple factors map one level onto the next, e.g. 8→2 admits 3 and 4), anisotropic, or non-contiguous pyramids are rejected explicitly instead of guessing from floor division.
+- Dask chunk handling is exact against whole-array references: rolling-ball overlap uses per-axis depths clamped to the axis size, chunks smaller than the halo are merged, and reflect-padded overlap candidates are always dominated by an in-image candidate, so interior seams, corners, and outer edges match the whole-array result. Block-wise `tophat` retains its long-standing reflect-padded border semantics (documented in the module tests).
+- Per-channel heterogeneous parameter sets are out of scope for this increment; all selected channels share the method arguments. `output_image_key` collisions are rejected conservatively across all element types (images, labels, shapes, points, tables).
+
+**Consequences:**
+
+- Configurations without `output_image_key` fail early in Nextflow validation (`modules/local/utils.nf` declares `image_key`, `output_image_key`, and `method` as required; `channel`/`channels`/`pre_smooth_sigma` type checks are declared there, while the exactly-one-channel-selector and method-specific checks stay in Python). The removed in-place behavior is an intentional pre-production breaking change; the pipeline is not in production and no backward compatibility is provided.
+- `modules/local/spatialdata_transform/operations.py` implements the contract; `merge_channels` keeps its independent in-place/append and segmentation-image behavior.
+- Reports record source/output keys, selected channels, method arguments, `pre_smooth_sigma`, full-resolution scale, scale factors, input/output dtypes, and per-channel full-resolution before/after statistics. Dask min/max/mean reductions are batched into one computation per statistics collection to avoid re-evaluating the correction graph per scalar.
+- Registering the corrected image as `cell_segmentation_image` makes it the automatic Cellpose/Stardist and aggregation input; `aggregate_image_key: stitched_image` retains aggregation over the original image.
+- Tests cover numerical agreement with independent whole-array references (including chunk seams, corners, outer edges, chunks smaller than the halo, radii at least as large as a small axis, and the dark-pixel wraparound regression), a spy proving only full resolution is corrected, multiscale regeneration from an intentionally altered source lower level, ordered multi-channel selection, validation failures, and a persisted Zarr write/reopen contract.
+
+**Evidence/links:** Implementation in `modules/local/spatialdata_transform/operations.py`; scikit-image rolling-ball noise guidance at https://scikit-image.org/docs/stable/api/skimage.restoration.html#skimage.restoration.rolling_ball; downsampling rule in `multiscale_spatial_image.to_multiscale` (`XARRAY_COARSEN`, `boundary="trim", side="right"`).
+
 ## 2026-11-30: Optional SpatialHub overlap filtering before raw explorer export
 
 **Decision:** Add `ashlar_filter_overlaps = true` to control SpatialHub's pseudo-SNR transcript-overlap filter. When disabled, replace only that filter with an identity operation so all aligned transcripts and their existing identifiers, ordering, and coordinates are retained. Keep the existing `after_conversion` stage name but move it before `EXPLORER_RAW`; its output now feeds both raw explorer export and all downstream processing.

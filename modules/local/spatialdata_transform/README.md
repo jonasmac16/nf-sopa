@@ -35,14 +35,22 @@ Operations must **not** read arbitrary pipeline-global parameters, invoke Nextfl
   - args: `element_type` (one of `images`, `shapes`, `points`, `tables`), `element_key` (string).
 - `add_test_shapes`: test-only operation that adds a minimal shapes element with one dummy polygon. Useful for verifying that a mutation is persisted and consumed downstream.
   - args: `shapes_key` (string).
-- `background_correction`: single-channel background correction on an image.
-  - args: `image_key` (string), `channel` (string), `method` (string).
+- `background_correction`: full-resolution background correction that writes a new image and leaves the source image unchanged.
+  - Required args: `image_key` (string), `output_image_key` (string), `method` (string), and exactly one of `channel` (string) or `channels` (ordered list of unique strings).
+  - `output_image_key` is mandatory: it must be non-empty, differ from `image_key`, and be unused by any existing SpatialData element (images, labels, shapes, points, or tables). Configurations without it fail early with a validation error; the former in-place behavior has been removed.
   - Supported methods and their required parameters:
     - `subtract_constant`: `value` (number).
     - `divide`: `value` (number, non-zero).
     - `gaussian`: `sigma` (number > 0).
-    - `rolling_ball`: `radius` (integer >= 0).
+    - `rolling_ball`: `radius` (integer >= 0), optional `pre_smooth_sigma` (finite number > 0).
     - `tophat`: `radius` (integer >= 0), optional `selem` (`disk` or `square`, default `disk`).
+  - Only the source image's full resolution (the DataArray, or `scale0` for multiscale images) is corrected. Unselected full-resolution channels, channel order, dtype, and coordinate transformations are preserved.
+  - All selected channels share one method and parameter set; per-channel heterogeneous parameters are not supported.
+  - All arithmetic happens on a `float64` working copy, so unsigned images can never wrap around; the result is clipped/cast back to the source dtype once.
+  - `pre_smooth_sigma` (rolling ball only) Gaussian-pre-smooths a copy used *only* for background estimation. The saved foreground pixels always come from the original, unsmoothed image. Use it to suppress impulse-noise sensitivity of the rolling ball.
+  - The rolling ball uses the scikit-image default kernel; it is not equivalent to Fiji's sliding-paraboloid algorithm.
+  - The output pyramid is regenerated (mean downscaling) from the corrected full resolution with the source-derived, validated scale factors; source lower levels are never corrected or copied. Single-scale inputs stay single-scale.
+  - The new image is registered in `sdata.attrs['cell_segmentation_image']`, so downstream Cellpose/Stardist patching and channel aggregation use it automatically. To keep aggregation over the original image, set the pipeline parameter `aggregate_image_key` to the source image key.
 - `merge_channels`: combine source channels into one or more output channels.
   - Legacy append mode: append one combined channel to the source image.
     - args: `image_key` (string), `channels` (ordered list of strings), `output_channel` (string, default `combined_membrane`), `method` (`max` or `prod`, default `max`).

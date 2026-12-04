@@ -200,28 +200,38 @@ Operation names, supported stages, argument schemas, and the execution contract 
 
 ### Example: background correction before segmentation
 
-Correct the DAPI channel before Cellpose/Stardist patching:
+Correct the DNA and membrane channels and register the result as the cell segmentation image:
 
 ```yaml
 spatialdata_steps:
   - name: background_correction
     stage: before_image_segmentation
     args:
-      image_key: morphology_focus
-      channel: DAPI
+      image_key: stitched_image
+      output_image_key: background_corrected
+      channels: [DNA, Membrane]
       method: rolling_ball
-      radius: 5
+      radius: 75
+      pre_smooth_sigma: 1.2
 ```
+
+`output_image_key` is mandatory and must not collide with any existing element: the operation always writes a new image and never modifies the source. Select channels with `channel` (a single label) or `channels` (an ordered list of unique labels) — exactly one of the two. All selected channels share one method and parameter set.
 
 Supported methods:
 
 - `subtract_constant`: requires `value`.
 - `divide`: requires a non-zero `value`.
 - `gaussian`: requires `sigma`.
-- `rolling_ball`: requires integer `radius`.
+- `rolling_ball`: requires integer `radius`; optional `pre_smooth_sigma` (finite number > 0).
 - `tophat`: requires integer `radius`; optional `selem` (`disk` or `square`).
 
-Only the selected channel is modified; all other channels, spatial coordinates, and coordinate transformations are preserved.
+Numerical and image-contract behavior:
+
+- Correction happens only at the source image's full resolution, on a `float64` working copy; negative residuals of unsigned images clip to zero instead of wrapping around, and the output dtype matches the source.
+- `pre_smooth_sigma` (rolling ball only) Gaussian-pre-smooths a copy used exclusively for background estimation. The saved pixels are always the original, unsmoothed pixels. Use it when impulse noise makes the rolling ball unstable.
+- The rolling ball uses the scikit-image default kernel; it is not the Fiji sliding-paraboloid algorithm.
+- For multiscale images, lower levels are regenerated (mean downscaling) from the corrected full resolution with the source-derived scale factors, so custom source lower levels may legitimately differ. Single-scale inputs stay single-scale.
+- The new image is registered as `cell_segmentation_image`, so Cellpose/Stardist patching and channel aggregation use it automatically. To aggregate over the original image instead, provide `--aggregate_image_key stitched_image`.
 
 ### Example: merge membrane channels before segmentation
 
